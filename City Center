@@ -1,0 +1,49 @@
+import pandas as pd
+import requests
+from google.colab import files
+import time
+
+# Upload your CSV file
+uploaded = files.upload()
+file_name = list(uploaded.keys())[0]
+df = pd.read_csv(file_name)
+
+# Paste your Google Maps API key here
+API_KEY = 'YOUR_GOOGLE_MAPS_API_KEY'
+
+def get_location_data(place):
+    base_url = "https://maps.googleapis.com/maps/api/geocode/json"
+    params = {
+        "address": f"{place}, India",
+        "key": API_KEY
+    }
+    try:
+        response = requests.get(base_url, params=params)
+        result = response.json()
+        if result['status'] == 'OK':
+            location = result['results'][0]['geometry']['location']
+            return location['lat'], location['lng'], "High"
+        else:
+            return None, None, "Low"
+    except Exception as e:
+        return None, None, "Low"
+
+# Process each district
+results = []
+for district in df['District']:
+    print(f"Fetching data for: {district}")
+    lat, lon, confidence = get_location_data(district)
+    results.append({'Latitude': lat, 'Longitude': lon, 'Confidence': confidence})
+    time.sleep(0.5)  # Delay to avoid quota limits
+
+# Append results to the DataFrame
+geo_df = pd.DataFrame(results)
+df = pd.concat([df, geo_df], axis=1)
+
+# Save the output file
+output_file = 'Districts_with_GeoCoordinates_GoogleAPI.csv'
+df.to_csv(output_file, index=False)
+print(f"\n✅ Completed! File saved as: {output_file}")
+
+# Download the result
+files.download(output_file)
